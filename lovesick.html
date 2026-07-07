@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>工友證兌換 + 運費付款</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: #4d37f4;
+    min-height: 100vh;
+    color: #ffffff;
+    padding: 20px 16px 60px;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  h1 {
+    text-align: center;
+    font-size: 22px;
+    margin: 10px 0 4px;
+    color: #ffffff;
+  }
+  .sub { text-align: center; color: #ffffff; font-size: 13px; margin-bottom: 24px; opacity: 0.85; }
+
+  .step {
+    background: rgba(116,199,109,0.08);
+    border: 1px solid #74c76d;
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 16px;
+    transition: opacity 0.3s ease;
+  }
+  .step.disabled { opacity: 0.45; pointer-events: none; }
+  .step-label {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    background: #74c76d;
+    color: #ffffff;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  .step h2 { font-size: 17px; margin: 0 0 6px; color: #ffffff; }
+  .step p { font-size: 13px; color: #ffffff; margin: 0 0 14px; line-height: 1.6; opacity: 0.9; }
+
+  .btn {
+    display: block;
+    width: 100%;
+    text-align: center;
+    padding: 14px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    border: 1px solid #74c76d;
+    cursor: pointer;
+    text-decoration: none;
+    color: #ffffff;
+    background: #74c76d;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn.secondary {
+    background: transparent;
+    color: #ffffff;
+    border: 1px solid #74c76d;
+    font-size: 13px;
+    margin-top: 10px;
+    padding: 10px;
+  }
+
+  .status {
+    margin-top: 12px;
+    font-size: 13px;
+    text-align: center;
+    color: #ffffff;
+    min-height: 18px;
+  }
+  .status.waiting { color: #ffffff; opacity: 0.7; }
+
+  .done-badge {
+    display: none;
+    text-align: center;
+    font-size: 13px;
+    color: #ffffff;
+    margin-bottom: 10px;
+  }
+  .done-badge.show { display: block; }
+
+  .note {
+    font-size: 12px;
+    color: #ffffff;
+    text-align: center;
+    margin-top: 28px;
+    line-height: 1.7;
+    opacity: 0.8;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>癡情工會：工友證兌換</h1>
+  <div class="sub">請依序完成下面兩個步驟</div>
+
+  <!-- STEP 1 -->
+  <div class="step" id="step1">
+    <span class="step-label">步驟一</span>
+    <h2>兌換工友證（使用小心點）</h2>
+    <p>點下方按鈕會開新分頁前往兌換頁面，請在該頁面完成填寫資料並按下「立即兌換」。完成後回到這個分頁，會自動繼續下一步。</p>
+    <button class="btn" id="startStep1">前往兌換 →</button>
+    <div class="status" id="step1Status"></div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step disabled" id="step2">
+    <span class="step-label">步驟二</span>
+    <h2>付運費（NT.50）</h2>
+    <div class="done-badge" id="step1DoneBadge">✓ 已偵測到步驟一完成</div>
+    <p>威許的點數系統無法直接收運費，請在這一步用信用卡/付款方式補上 NT.50 運費，我們才能安排寄送。</p>
+    <a class="btn" id="startStep2" href="https://ourtheatre.ec.beautinq.com/product/XJ3XJXU?id=XJ3XJXU" target="_blank" rel="noopener">前往付運費 →</a>
+  </div>
+
+  <button class="btn secondary" id="manualUnlock">已完成兌換了嗎？沒有自動跳出的話，點我繼續</button>
+
+  <div class="note">
+    如果你的手機瀏覽器（例如 LINE 內建瀏覽器）沒有自動偵測到兌換完成，<br>
+    請直接按上面「已完成兌換了嗎？」繼續下一步，不影響兌換結果。
+  </div>
+</div>
+
+<script>
+  const WISH_URL = "https://client.beautinq.com/shop/8cbf1254-f49a-4a31-b927-770c57758d06/member-shop/point-exchange-center/product/ea2be82f-bb3f-42f7-bb55-ca40ad2182a3";
+
+  const step1El = document.getElementById('step1');
+  const step2El = document.getElementById('step2');
+  const startStep1Btn = document.getElementById('startStep1');
+  const step1Status = document.getElementById('step1Status');
+  const doneBadge = document.getElementById('step1DoneBadge');
+  const manualUnlockBtn = document.getElementById('manualUnlock');
+
+  let popupRef = null;
+  let pollTimer = null;
+  let unlocked = false;
+
+  function unlockStep2() {
+    if (unlocked) return;
+    unlocked = true;
+    step2El.classList.remove('disabled');
+    doneBadge.classList.add('show');
+    step1Status.textContent = '✓ 已完成，請繼續步驟二';
+    step1Status.classList.remove('waiting');
+    step2El.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (pollTimer) clearInterval(pollTimer);
+    window.removeEventListener('focus', onFocusReturn);
+  }
+
+  function onFocusReturn() {
+    // user switched back to this tab after opening the redemption link
+    unlockStep2();
+  }
+
+  startStep1Btn.addEventListener('click', function () {
+    popupRef = window.open(WISH_URL, '_blank');
+    step1Status.textContent = '完成兌換後回到這頁，會自動繼續…';
+    step1Status.classList.add('waiting');
+
+    // Detect when the popup/new tab is closed
+    pollTimer = setInterval(function () {
+      if (popupRef && popupRef.closed) {
+        unlockStep2();
+      }
+    }, 700);
+
+    // Detect when user switches back to this tab
+    window.addEventListener('focus', onFocusReturn);
+  });
+
+  manualUnlockBtn.addEventListener('click', unlockStep2);
+</script>
+</body>
+</html>
